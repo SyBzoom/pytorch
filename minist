@@ -1,0 +1,55 @@
+import numpy as np
+import torch
+
+# 1. 加载 npz 文件（返回 NpzFile 对象，类似“字典”）
+data = np.load('mnist.npz')
+
+# 2. 按保存时的命名提取数组（关键步骤，不能省略）
+train_x = data['train_x']  # 提取训练集图像（数组类型）
+test_x = data['test_x']    # 提取测试集图像
+train_y = data['train_y']  # 提取训练集标签
+test_y = data['test_y']    # 提取测试集标签
+
+# 3. 验证（此时 train_x 是数组，有 shape 属性）
+print("train_x 形状：", train_x.shape)  # 正常输出 (60000, 28, 28)
+print("test_y 形状：", test_y.shape)   # 正常输出 (10000,)
+x_train=train_x.reshape(60000,28*28).astype(np.float32)
+x_train=torch.tensor(x_train)
+y_train=torch.tensor(train_y)
+##搭建神经网络##
+import torch.nn as nn
+import torch.nn.functional as f
+class MNIST(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1=nn.Linear(784,1000)
+        self.fc2 = nn.Linear(1000,500)
+        self.fc3 = nn.Linear(500,300)
+        self.fc4 =nn.Linear(300,10)
+    def forward(self,x):
+        x=f.relu(self.fc1(x))
+        x=f.relu(self.fc2(x))
+        x=f.relu(self.fc3(x))
+        x=self.fc4(x)
+        return x
+##实例化
+mnist =MNIST()
+y=mnist(x_train)
+##求损失更参数
+loss=f.cross_entropy(y,y_train)
+##反向传播
+loss.backward()
+lr=0.001
+with torch.no_grad():##不要把中途参数记录在计算图中
+    for p in mnist.parameters():
+        p-=lr*p.grad
+for i in range(150):
+    y = mnist(x_train)
+    loss = f.cross_entropy(y, y_train)
+    loss.backward()
+    with torch.no_grad():  ##不要把中途参数记录在计算图中
+        for p in mnist.parameters():
+            p -= lr * p.grad
+    mnist.zero_grad()#梯度清零
+    if i%5==0:
+        print(i,loss.item())
